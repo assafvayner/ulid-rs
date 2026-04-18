@@ -1,4 +1,5 @@
 use crate::{bitmask, Ulid};
+use rand::RngExt;
 use std::time::{Duration, SystemTime};
 
 impl Ulid {
@@ -23,7 +24,7 @@ impl Ulid {
     /// use rand::prelude::*;
     /// use ulid::Ulid;
     ///
-    /// let mut rng = StdRng::from_os_rng();
+    /// let mut rng = StdRng::try_from_rng(&mut rand::rngs::SysRng).unwrap();
     /// let ulid = Ulid::with_source(&mut rng);
     /// ```
     pub fn with_source<R: rand::Rng>(source: &mut R) -> Ulid {
@@ -59,7 +60,7 @@ impl Ulid {
     /// use rand::prelude::*;
     /// use ulid::Ulid;
     ///
-    /// let mut rng = StdRng::from_os_rng();
+    /// let mut rng = StdRng::try_from_rng(&mut rand::rngs::SysRng).unwrap();
     /// let ulid = Ulid::from_datetime_with_source(SystemTime::now(), &mut rng);
     /// ```
     pub fn from_datetime_with_source<R>(datetime: SystemTime, source: &mut R) -> Ulid
@@ -102,6 +103,21 @@ impl Ulid {
 mod tests {
     use super::*;
 
+    struct ConstRng(u64);
+    impl rand::TryRng for ConstRng {
+        type Error = core::convert::Infallible;
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Ok(self.0 as u32)
+        }
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Ok(self.0)
+        }
+        fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+            dst.fill(self.0 as u8);
+            Ok(())
+        }
+    }
+
     #[test]
     fn test_dynamic() {
         let ulid = Ulid::new();
@@ -116,8 +132,7 @@ mod tests {
 
     #[test]
     fn test_source() {
-        use rand::rngs::mock::StepRng;
-        let mut source = StepRng::new(123, 0);
+        let mut source = ConstRng(123);
 
         let u1 = Ulid::with_source(&mut source);
         let dt = SystemTime::now() + Duration::from_millis(1);

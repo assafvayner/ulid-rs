@@ -11,6 +11,21 @@ fn now() -> std::time::SystemTime {
     return web_time::SystemTime::now().to_std();
 }
 
+struct ConstRng(u64);
+impl rand::TryRng for ConstRng {
+    type Error = core::convert::Infallible;
+    fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+        Ok(self.0 as u32)
+    }
+    fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+        Ok(self.0)
+    }
+    fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+        dst.fill(self.0 as u8);
+        Ok(())
+    }
+}
+
 #[wasm_bindgen_test]
 fn test_dynamic() {
     let ulid = Ulid::new();
@@ -25,8 +40,7 @@ fn test_dynamic() {
 
 #[wasm_bindgen_test]
 fn test_source() {
-    use rand::rngs::mock::StepRng;
-    let mut source = StepRng::new(123, 0);
+    let mut source = ConstRng(123);
 
     let u1 = Ulid::with_source(&mut source);
     let dt = now() + Duration::from_millis(1);

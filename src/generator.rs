@@ -78,7 +78,7 @@ impl Generator {
     /// use std::time::SystemTime;
     /// use rand::prelude::*;
     ///
-    /// let mut rng = StdRng::from_os_rng();
+    /// let mut rng = StdRng::try_from_rng(&mut rand::rngs::SysRng).unwrap();
     /// let mut gen = Generator::new();
     ///
     /// let ulid1 = gen.generate_with_source(&mut rng).unwrap();
@@ -104,7 +104,7 @@ impl Generator {
     /// use rand::prelude::*;
     ///
     /// let dt = SystemTime::now();
-    /// let mut rng = StdRng::from_os_rng();
+    /// let mut rng = StdRng::try_from_rng(&mut rand::rngs::SysRng).unwrap();
     /// let mut gen = Generator::new();
     ///
     /// let ulid1 = gen.generate_from_datetime_with_source(dt, &mut rng).unwrap();
@@ -172,6 +172,21 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    struct ConstRng(u64);
+    impl rand::TryRng for ConstRng {
+        type Error = core::convert::Infallible;
+        fn try_next_u32(&mut self) -> Result<u32, Self::Error> {
+            Ok(self.0 as u32)
+        }
+        fn try_next_u64(&mut self) -> Result<u64, Self::Error> {
+            Ok(self.0)
+        }
+        fn try_fill_bytes(&mut self, dst: &mut [u8]) -> Result<(), Self::Error> {
+            dst.fill(self.0 as u8);
+            Ok(())
+        }
+    }
+
     #[test]
     fn test_order_monotonic() {
         let dt = SystemTime::now();
@@ -186,8 +201,7 @@ mod tests {
 
     #[test]
     fn test_order_monotonic_with_source() {
-        use rand::rngs::mock::StepRng;
-        let mut source = StepRng::new(123, 0);
+        let mut source = ConstRng(123);
         let mut gen = Generator::new();
 
         let _has_default = Generator::default();
